@@ -95,7 +95,10 @@ Before editing, inspect:
 
 Observed:
 - The route is action-style and minimal.
-- Service returns are not authenticated or authorized in this layer.
+- Service returns are not authenticated or authorized in this layer: any caller who knows a booking ID can cancel it, and no confirmation token is asked for.
+- Nothing is stored. `cancelBooking` returns a canceled copy (`src/lib/mock-services.ts:207-214`), so the same booking can be "canceled" repeatedly and stays `confirmed` in every later read.
+- An invalid transition (for example a booking whose status is already `completed` or `canceled`) throws a plain `Error` that this route reports as `404`, not `409`.
+- `EventType.cancellationPolicyHours` is shown on the public booking page, but nothing enforces it.
 
 Inference:
 - This route expects future middleware and permission checks to be added before production.

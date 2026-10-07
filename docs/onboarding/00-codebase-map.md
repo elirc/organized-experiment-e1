@@ -1,5 +1,7 @@
 # Codebase Map
 
+> **Snapshot note.** This repo is a filtered snapshot of [elirc/e1](https://github.com/elirc/e1) taken before that repo added `booking-service.ts`, `booking-repository.ts`, a test suite and an `astraupskill/` course. The guides here describe the older code in this repo: `mock-services.ts` computes results but stores nothing, and guest actions need no token.
+
 ## What Kind of Application This Is
 
 This repository is a modern Next.js App Router application for a scheduling product. The product shape is similar to Cal.com:
@@ -12,7 +14,7 @@ Observed from code:
 
 - The app has real UI routes under `src/app/...`.
 - It also exposes JSON API routes under `src/app/api/...`.
-- Business logic currently runs against in-memory demo data in `src/lib/demo-data.ts`.
+- Business logic currently runs against in-memory demo data in `src/lib/demo-data.ts`. That file is omitted from this snapshot (see `SECURITY_FILTERED_FILES.md`), so `mock-services.ts` and the pages that import it do not compile as exported; read the other files for their logic and treat `demo-data.ts` as an unseen seed module.
 - A Prisma schema exists in `prisma/schema.prisma`, which shows the intended long-term persistence model.
 
 Inference / likely intent:
@@ -45,7 +47,7 @@ Owned by `src/lib/`.
 - `domain.ts` defines the core nouns.
 - `booking-state.ts` defines status transition rules.
 - `availability.ts` and `time.ts` implement scheduling logic.
-- `mock-services.ts` coordinates higher-level operations such as booking creation.
+- `mock-services.ts` coordinates higher-level operations such as booking creation. None of its functions store anything: `createBooking` (`mock-services.ts:130-192`) returns a new booking without adding it to the seed data, and `confirmBooking`, `cancelBooking` and `rescheduleBooking` return transformed copies. The auth, team, event-type and integration functions return canned objects.
 
 This is the most important layer for understanding product behavior.
 
@@ -166,15 +168,15 @@ Why this matters:
 ### Example: create booking API request
 
 1. Request hits `src/app/api/bookings/route.ts`.
-2. The handler applies in-memory rate limiting.
-3. It parses the JSON request body.
-4. It calls `createBooking(...)` in `src/lib/mock-services.ts`.
+2. The handler applies in-memory rate limiting (12 per minute per raw `x-forwarded-for` value, `route.ts:7-12`).
+3. It parses the JSON request body, falling back to `{}` on bad JSON (`:14`).
+4. It calls `createBooking(...)` in `src/lib/mock-services.ts` (`:130`).
 5. That function:
-   - looks up the event type
-   - calculates the requested end time
-   - checks for conflicts against existing bookings
-   - returns a new booking payload if safe
-6. The route responds using `respond(...)` or `problem(...)` from `src/lib/http.ts`.
+   - looks up the event type, defaulting to `evt_strategy_sync` when `eventTypeId` is missing
+   - calculates the requested end time, defaulting the start to "now" when `startTime` is missing
+   - checks for overlap only against `confirmed`/`pending` bookings of the **same event type**, with no buffers (`:147-159`)
+   - returns a new booking payload if safe, without storing it
+6. The route responds `201` using `respond(...)`, or turns any thrown error into `409` with `problem(...)` (`route.ts:28-33`), both from `src/lib/http.ts`.
 
 Why this matters:
 
@@ -260,8 +262,8 @@ This is the deepest technical risk in the current implementation.
 
 Observed from code:
 
-- Conflict detection exists.
-- Rate limiting exists.
+- Conflict detection exists but is narrow: same event type only, no buffers, and because nothing is stored a booking created through the API never blocks a later one.
+- Rate limiting exists but is keyed by a caller-supplied header.
 
 Inference / likely intent:
 
@@ -277,7 +279,8 @@ Inference / likely intent:
 Observed from code:
 
 - Role types exist in the schema and domain types.
-- Route handlers do not currently enforce user identity or permissions.
+- No route or page checks user identity. Owner dashboards and `/api/dashboard/*` are open to anyone (`src/app/dashboard/layout.tsx` just returns its children).
+- The guest confirm/cancel/reschedule routes take only a booking ID; no confirmation token is checked. The dashboard booking detail page prints each booking's token anyway (`src/app/dashboard/bookings/[bookingId]/page.tsx:41`).
 
 Why this matters:
 

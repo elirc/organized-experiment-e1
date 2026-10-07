@@ -34,7 +34,7 @@ After this stage, you should understand:
 
 Read:
 
-1. `src/lib/demo-data.ts`
+1. `src/lib/demo-data.ts` (omitted from this snapshot; infer its shapes from `src/lib/domain.ts` and its callers)
 2. `src/lib/mock-services.ts`
 
 Why this stage comes next:
@@ -167,11 +167,11 @@ Start at `src/app/api/bookings/route.ts`.
 
 Trace:
 
-1. request body parsing
-2. rate limiting
-3. `createBooking(...)`
-4. conflict detection against existing bookings
-5. response formatting
+1. rate limiting (`src/app/api/bookings/route.ts:7-12`)
+2. request body parsing (`:14`)
+3. `createBooking(...)` (`src/lib/mock-services.ts:130`)
+4. conflict detection against existing bookings of the same event type (`mock-services.ts:147-159`)
+5. response formatting: `respond` with `201`, or `problem` with `409` for any thrown error (`route.ts:21-33`)
 
 Goal:
 
@@ -183,9 +183,9 @@ Start at `src/lib/booking-state.ts`.
 
 Trace:
 
-1. allowed transitions
-2. blocking statuses
-3. where route handlers or services rely on those rules
+1. allowed transitions (`booking-state.ts:3-10`)
+2. blocking statuses (`:19-21`), used by `availability.ts:139`
+3. where services rely on those rules: `confirmBooking`, `cancelBooking` and `rescheduleBooking` in `mock-services.ts:194-248`
 
 Goal:
 
@@ -215,7 +215,7 @@ Goal:
 
 ## What Not to Do
 
-- Do not start with every API route. Many are thin wrappers and will not teach much until you know the shared patterns.
+- Do not start with every API route. Most of the 31 route files are thin wrappers around `mock-services.ts`, and many of those return canned data.
 - Do not spend too long on styling details before you understand the scheduling logic.
 - Do not assume the mock-service layer is the final architecture.
 

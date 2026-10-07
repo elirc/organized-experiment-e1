@@ -32,7 +32,8 @@ Good questions to ask:
 Subtle bugs a junior dev might miss:
 
 - A status transition becomes technically allowed but semantically wrong.
-- A reschedule path cancels the old booking but forgets to validate the replacement.
+- A reschedule path cancels the old booking but forgets to validate the replacement. This snapshot does exactly that: `rescheduleBooking` (`mock-services.ts:216-248`) runs no conflict, notice or availability check on the new start time.
+- An invalid transition is silently ignored: `confirmBooking` returns the booking unchanged when it cannot be confirmed (`mock-services.ts:200-202`).
 - “Current time” is captured too early and becomes stale in long-lived server processes.
 
 ## API Routes / Controllers
@@ -62,9 +63,10 @@ Good questions to ask:
 
 Subtle bugs a junior dev might miss:
 
-- Parsing JSON with permissive defaults can hide missing required fields.
+- Parsing JSON with permissive defaults can hide missing required fields. `POST /api/bookings` falls back to `{}` (`src/app/api/bookings/route.ts:14`), and the cancel route defaults `reason` to `"Canceled"` (`src/app/api/bookings/[bookingId]/cancel/route.ts:13`), so the domain rule that a cancellation needs a reason can never fire from HTTP.
 - Dynamic route params may be trusted without checking tenancy or ownership.
-- Rate limiting can be applied to create routes but forgotten on preview routes.
+- A canned handler returns success for an unknown ID. `PATCH /api/event-types/[eventTypeId]` falls back to the first event type (`mock-services.ts:90-97`).
+- Rate limiting is applied only to `POST /api/bookings` and `/api/bookings/preview`; confirm, cancel, reschedule and `availability/window` have none.
 
 ## Database Schema and Persistence Logic
 
@@ -94,7 +96,7 @@ Good questions to ask:
 Subtle bugs a junior dev might miss:
 
 - `profileSlug + slug` uniqueness exists in schema but a runtime lookup uses only one part.
-- A booking token is unique in schema but regenerated inconsistently in services.
+- A booking token is unique in schema but regenerated inconsistently in services. `confirmationToken` is `@unique` (`prisma/schema.prisma:261`); `createBooking` generates one (`mock-services.ts:178`), but `rescheduleBooking` builds the replacement with `...booking` (`:237`) and so copies the old token onto the new booking.
 - A schema supports RBAC concepts that route handlers do not yet enforce.
 
 ## Frontend State and UI Behavior
@@ -158,16 +160,17 @@ Good questions to ask:
 
 Subtle bugs a junior dev might miss:
 
-- A conflict check compares only exact overlap and ignores buffers.
+- A conflict check compares only exact overlap and ignores buffers. `createBooking` does exactly this (`mock-services.ts:147-159`), and only for the same event type; `generateSlots` applies buffers, so the two disagree.
 - Pending bookings block time in one code path but not another.
-- A rate limit keyed by `x-forwarded-for` can behave strangely behind proxies.
+- A rate limit keyed by raw `x-forwarded-for` (`src/app/api/bookings/route.ts:7`) can be bypassed by sending a new header value, and its `Map` (`src/lib/rate-limit.ts:1`) never evicts keys.
 
 ## Auth / Permissions / Security-Sensitive Paths
 
 Observed from code:
 
 - Role concepts exist in the domain and schema.
-- Runtime route handlers currently do not enforce authentication or RBAC.
+- No route or page enforces authentication or RBAC; `src/app/dashboard/layout.tsx` just renders its children.
+- Guest confirm/cancel/reschedule routes act on any booking ID with no token check, and `GET /api/dashboard/bookings/[bookingId]` and the dashboard detail page (`src/app/dashboard/bookings/[bookingId]/page.tsx:41`) expose `confirmationToken`.
 
 What to look for:
 
@@ -198,7 +201,7 @@ Subtle bugs a junior dev might miss:
 Observed from code:
 
 - There is no true realtime subsystem yet.
-- Webhook routes and notification models suggest future event-driven behavior.
+- `src/app/api/webhooks/bookings/route.ts`, `src/app/api/webhooks/calendar/route.ts` and the schema's `Notification` model suggest future event-driven behavior, but no command emits events or notifications.
 
 What to look for in similar changes:
 
@@ -250,7 +253,7 @@ Good questions to ask:
 
 Subtle bugs a junior dev might miss:
 
-- A helper adds headers in success responses but not error responses.
+- `respond` echoes a client-supplied `x-correlation-id` unvalidated (`src/lib/http.ts:9-10`); `problem` goes through `respond`, so error responses carry the header too.
 - A thrown error bypasses the normal response envelope.
 
 ## Types, Contracts, and Validation
@@ -287,8 +290,8 @@ Subtle bugs a junior dev might miss:
 
 Observed from code:
 
-- The repo currently verifies with lint and build.
-- There is no real automated test suite yet.
+- The repo's scripts are `dev`, `build`, `start` and `lint`; there is no test script and no automated test suite.
+- As exported, `build` cannot succeed because `src/lib/demo-data.ts` is omitted (see `SECURITY_FILTERED_FILES.md`).
 
 What to look for:
 

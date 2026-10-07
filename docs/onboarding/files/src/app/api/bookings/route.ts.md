@@ -97,6 +97,8 @@ Before editing, inspect:
 Observed:
 - Request guard and response consistency are handled in-route and in shared helpers.
 - No authentication is enforced here.
+- `x-forwarded-for` is used verbatim (line 7). A client can send any value and get a fresh 12-request budget, and every distinct value adds a never-evicted entry to the limiter's `Map` (`src/lib/rate-limit.ts:1`).
+- `createBooking` does not store the booking, so repeating the same request returns `201` every time; the `409` path only fires against seed bookings of the same event type. There is no idempotency key.
 
 Inference:
 - This route is intentionally a skeleton for future production checks and persistence-safe transaction boundaries.

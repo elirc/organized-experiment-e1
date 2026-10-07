@@ -47,7 +47,8 @@ This file prevents invalid state jumps (for example, completing a draft) and enf
 ## Things A Junior Dev Should Notice
 
 - `no_show` can transition only to `canceled` in this version.
-- `transitionBooking` mutates by replacement and updates timestamps but does not persist.
+- `transitionBooking` returns a new object and never mutates its input. Storing it is the caller's job, and in this snapshot no caller does: `mock-services.ts` returns the copy to the route and discards it.
+- The cancellation-reason rule (lines 34-36) never fires from HTTP, because the cancel route defaults `reason` to `"Canceled"`.
 - `canceled` as terminal state except no-show recovery means cancellation history is important in callers.
 
 ## Code Review Lens

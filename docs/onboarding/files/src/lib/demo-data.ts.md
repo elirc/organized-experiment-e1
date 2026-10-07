@@ -1,5 +1,7 @@
 # `src/lib/demo-data.ts`
 
+> **Not in this snapshot.** `src/lib/demo-data.ts` is listed in `SECURITY_FILTERED_FILES.md` as omitted after secret scanning. This page describes the file as it was when the guide was written; its line references cannot be checked here.
+
 ## What This File Is For
 
 This file stores all in-memory seed entities used by the app right now.

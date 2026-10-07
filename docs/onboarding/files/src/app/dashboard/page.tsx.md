@@ -56,7 +56,9 @@ There is no direct data mutation in this file.
 
 - Some labels and assumptions are hardcoded and can mask backend mismatch.
 - This page expects `getDashboardSnapshot()` to include consistent attendee linkage.
-- Slots and integration counts are presented as metrics but are not all independent sources.
+- Slots and integration counts are presented as metrics but are not all independent sources. The integrations card says they are "reflected in the conflict engine" (line 30), but `generateSlots` takes no integration input.
+- There is no authentication on this page or its layout (`src/app/dashboard/layout.tsx` returns `children`). The linked detail page prints the guest's confirmation token (`src/app/dashboard/bookings/[bookingId]/page.tsx:41`).
+- `getDashboardSnapshot` lives in `src/lib/demo-data.ts`, which is omitted from this snapshot, so this page cannot render as exported.
 
 ## Code Review Lens
 

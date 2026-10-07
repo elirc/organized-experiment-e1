@@ -65,7 +65,10 @@ Most functions are synchronous and return plain objects rather than persisted en
 - `list*` and `get*` mostly forward raw demo data.
 - `createBooking` checks conflicts only for same `eventTypeId` and `confirmed/pending` statuses.
 - `rescheduleBooking` marks previous booking as canceled and creates a new booking rather than updating start time in place.
-- Several auth/team helpers return placeholders when dependencies are missing.
+- Several auth/team helpers return placeholders when dependencies are missing. `loginOwner` returns fresh random tokens for *any* email (`:35-46`).
+- Nothing here writes to the seed data. Every "mutation" returns a new object, so an API client cannot tell a no-op from a real change, and `updateEventType` with an unknown ID falls back to the first event type (`:90-97`).
+- `rescheduleBooking` (`:216-248`) checks nothing about the new time, and its replacement booking keeps the old `confirmationToken` because it is built with `...booking`.
+- `getBookingDetail` and the list functions return whole bookings, including `confirmationToken`, through unauthenticated dashboard routes.
 
 ## Code Review Lens
 

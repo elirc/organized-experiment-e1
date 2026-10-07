@@ -60,6 +60,11 @@ The function:
 - `maxDaysInFuture` filtering is enforced by `rangeEnd` and `now` checks, not by event type route config.
 - A slot is considered invalid if it violates notice, even when it appears in weekly windows.
 - The function allocates windows as plain UTC date ranges but iterates in local-day buckets.
+- Blockers are **subtracted** from the windows before slots are cut (line 150), so a booking at 10:00-10:30 makes the next window start at 10:30 plus buffer; with a buffer, later slots fall off the half-hour grid.
+- Booking blockers are limited to the **same event type** (`:138`) and use the candidate event's buffers (`:142-146`). Two event types owned by one organizer never block each other.
+- Overrides are matched by date only (`:113-115`), not by organizer.
+- Each slot's `timezone` is `eventType.timezone` (`:172`), but windows are computed in `template.timezone`. They are the same in the seed; nothing enforces that.
+- There is no input guard: a `slotIntervalMinutes` of 0 never advances the cursor (`:176`) and loops forever. `now` is sampled once per candidate (`:161`).
 
 ## Code Review Lens
 
